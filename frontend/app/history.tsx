@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, api, HistoryRow, money, mondayOf, parseYmd, shortDate, ymd } from "@/src/api";
-import { useHousehold } from "@/src/household";
+import { addDays, money, mondayOf, parseYmd, shortDate, ymd } from "@/src/api";
+import { getHistory } from "@/src/data";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function History() {
@@ -12,11 +12,10 @@ export default function History() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { code } = useHousehold();
   const current = ymd(mondayOf(new Date()));
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery({
-    queryKey: ["history", code, current],
-    queryFn: () => api<HistoryRow[]>(`/households/${code}/history?current=${current}&weeks=12`),
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["history", current],
+    queryFn: () => getHistory(12),
   });
 
   return (
@@ -39,7 +38,6 @@ export default function History() {
           data={data}
           keyExtractor={(w) => w.start}
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           ListHeaderComponent={<Text style={styles.hint}>Each week uses the budget it had at the time.</Text>}
           renderItem={({ item }) => (
             <View testID={`history-row-${item.start}`} style={styles.row}>

@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only retest of the iteration 6 fixes in the Expo web preview at 390x844. All requested flows passed and there were no page errors. (1) Restore confirmation: after picking a CSV, restore-confirm now opens as a centered modal (box at y=333 to 510 on an 844px-high screen). It has the title 'Restore this backup?', restore-summary, and the restore-cancel-button and restore-confirm-button, each 44px tall. The summary uses the singular correctly: 'Found 2 categories and 3 spends (1 unreadable row will be skipped)'. Cancel closes the modal and keeps the data. Confirm replaces the data and shows backup-message. (2) CSV dates: 7/12/2026 imported as 2026-12-07 and 10-12-2026 as 2026-12-10. YYYY-MM-DD still works, and 31/02/2026 was skipped. (3) CSV amounts: '12,50' imported as 12.5, '$1,234.50' as 1234.5 and 12.5 as 12.5. Dashboard totals were correct: Budget $150, Spent $1,259.50, Remaining -$1,109.50, TEST_Food $1,247.00. (4) Editing a spend: amount 3 -> 5 kept created_at exactly the same in localStorage, and the order of same-day spends did not change (B, A, s2, s3, s1). The edited value survived an export and restore. (5) Regression checks passed: the dashboard loads, adding spends works, and the export downloaded fast-track-budget-backup-2026-12-10.csv. Restoring that file showed 'Found 2 categories and 5 spends' and restored it. After a reload, the totals ($1,268.50) and the spend order were kept. Deprecated packages detected: none.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/csv/it7.csv", "/tmp/csv/exported7.csv"],
+  "action_items": [
+    "Optional (src/csv.ts day()): month-first dates like 12/7/2026, as saved by a US-locale spreadsheet, are silently read day-first (12 July), so a spend can move to a different week or month without a warning. Consider showing the detected date range in restore-summary, or flagging the file when any first number is greater than 12 in the second position.",
+    "Optional (src/csv.ts day()): the regexes are not anchored at the end, so '10/12/20261' or '2026-12-10junk' are accepted. Add '$' (or allow only an optional time part after a space or 'T').",
+    "Optional (src/csv.ts num()): '1.234,50' (European thousands separator plus decimal comma) parses as 1.23. This is an edge case, so handle it only if non-US locales matter."
+  ],
+  "critical_code_review_comments": [
+    "src/repo.ts: writes are now serialized through a queue, but reads (listCategories, listSpends, dumpAll) run outside it on the same connection. A read that happens while replaceAll's transaction is running could see partly written data. This is low risk and was only reviewed, since native code can't be run in the web preview.",
+    "src/repo.ts open(): the initial migration uses withTransactionAsync outside the queue. This is fine, because db() is memoized and awaited before any serial() call runs."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None in a persistent store. Each browser_automation run uses a fresh browser context, so localStorage test data (TEST_Food and TEST_Fuel categories, TEST_A and TEST_B spends) was isolated.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Web data is in the localStorage key 'fasttrack_local_db_v1', stored double-JSON-encoded (json.loads twice). page.reload() while on /categories stays on that route, so to check the dashboard after a reload, page.goto the base URL instead. Restore: wrap the click on import-button in page.expect_file_chooser(). The modal fades in, so wait about 1s before taking a screenshot. Export: wrap the click on export-share-button in page.expect_download(). Native SQLite and file-system paths cannot be tested in the web preview."
+}

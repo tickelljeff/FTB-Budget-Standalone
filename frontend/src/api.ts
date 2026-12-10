@@ -1,7 +1,6 @@
-const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
-
+// Shared types + date/money helpers. All data is stored on the phone (see src/data.ts).
 export type CategoryRow = { id: string; name: string; budget: number; order: number; spent: number };
-export type SpendRow = { id: string; category_id: string; amount: number; note: string; by: string; date: string };
+export type SpendRow = { id: string; category_id: string; amount: number; note: string; date: string };
 export type HistoryRow = { start: string; budget: number; spent: number; left: number };
 export type WeekData = {
   start: string;
@@ -12,21 +11,6 @@ export type WeekData = {
   categories: CategoryRow[];
   spends: SpendRow[];
 };
-
-export async function api<T = any>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong");
-  return data as T;
-}
-
-// Always send the current Monday so the server can snapshot this week's budgets
-export const fetchWeek = (code: string, start: string) =>
-  api<WeekData>(`/households/${code}/week?start=${start}&current=${ymd(mondayOf(new Date()))}`);
 
 export const money = (n: number) =>
   `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

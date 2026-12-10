@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test of the standalone local-storage version (Expo web preview, 390x844). All requested flows passed. The app opens straight to the dashboard with the 6 default categories, and there is no household, join, leave, code or 'Entered by' UI left. Categories: setting budgets, adding, renaming and deleting (✕ then 'Sure?') all work and weekly-budget-total updates (150 -> 170 -> 150). Spends: add, edit (prefilled, amount changed 60 -> 20) and delete (✕ then 'Delete?') all work, totals update, and colours are correct (50% green rgb(22,163,74), 80% orange rgb(251,146,60), 120% red rgb(220,38,38)). Data persists after a full page reload. History shows 12 past weeks. Share summary does not crash. The prev/next week buttons work. Export downloaded fast-track-budget-backup-2026-12-10.csv with a BOM, CRLF line endings, the exact header and meta/category/spend/week_budget rows, and correct quoting (a note with a comma and quotes round-tripped). Invalid and empty files show backup-error. A CSV with reordered columns, an extra unknown column, an unknown row type and an orphan spend imported: the summary read '2 categories and 2 spends (1 unreadable rows will be skipped)'. Cancel kept the data. Confirm replaced all data, showed backup-message, and the dashboard, the reload, the past week (week_budget snapshot $70 used) and history all reflected the restored data. Restoring the app's own exported file worked. No page errors. Deprecated packages detected: none (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Categories & budget", "issues": [
+        "After picking a backup file, the restore-confirm panel appears below the fold (the screen ends at the Restore button), so the user may not notice it. Scroll to it automatically or show it in a modal.",
+        "restore-summary grammar: '(1 unreadable rows will be skipped)' should use the singular for 1."
+      ]},
+      {"screen": "Dashboard", "issues": [
+        "The fixed '+ Add spend' button covers the last spend row and its ✕ button until the user scrolls. The bottom padding makes scrolling possible, so this is not a blocker. A tap on the ✕ of a row sitting under the button opens Add spend instead."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/csv/reordered.csv", "/tmp/csv/exported.csv", "/tmp/csv/invalid.csv"],
+  "action_items": [
+    "Native SQLite (src/repo.ts): replaceSnapshot runs inside getWeek every time the current week is read, and deleteCategory and replaceAll use withTransactionAsync, which is not exclusive in expo-sqlite. If these overlap (for example a refetch while deleting or restoring), the app can throw 'cannot start a transaction within a transaction' or interleave statements. Use withExclusiveTransactionAsync or queue writes one at a time.",
+    "CSV compatibility (src/csv.ts): day() only accepts YYYY-MM-DD. If a user opens the backup in Excel or Sheets and saves it, dates often become DD/MM/YYYY and every spend is silently skipped as unreadable. Consider accepting DD/MM/YYYY, or at least warn when the number of skipped rows is large.",
+    "src/csv.ts num(): removing all commas turns European-style decimals ('12,50') into 1250. Consider treating a single comma followed by 1-2 digits as a decimal separator.",
+    "Restore confirm panel: scroll it into view, or use a modal, after the file is picked.",
+    "Optional: escape notes that start with = + - @ on export to prevent spreadsheet formula injection.",
+    "Optional: remove the unused src/utils/upload.ts (old server upload helper). Add eas.json with an APK/AAB build profile for Play Store and direct-download builds, and give app.json a real slug (currently 'frontend')."
+  ],
+  "critical_code_review_comments": [
+    "src/repo.ts: the read path (getWeek) writes data (snapshot replace) on every fetch of the current week. This works, but it increases the risk of overlapping transactions on native.",
+    "data.ts saveSpend: editing a spend resets created_at to now, which changes the order of same-day spends after an edit.",
+    "Deleting a category also removes its spends but keeps its week_budget snapshots, so past weeks still show that category's budget with $0 spent. This may be intended, since it keeps historical budgets."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None. Each browser run uses a fresh browser context, so localStorage test data was isolated. Test CSVs are in /tmp/csv.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The web preview stores data in localStorage key 'fasttrack_local_db_v1'. Each browser_automation call is a fresh context, so persistence must be tested with page.reload() inside a single script. Restore: use page.expect_file_chooser() around a click on import-button. Export: use page.expect_download(). Before tapping delete-spend-* on low rows, scroll the list with the mouse wheel, because the fixed add-spend-button covers them. The native SQLite and file-system paths cannot be tested in the web preview."
+}

@@ -47,6 +47,7 @@ const light = {
   surfaceTertiary: "#F3F4F6", // input backgrounds, chips, deepest nesting
   onSurfaceTertiary: "#4B5563", // text on inputs and chips; also muted text
   surfaceInverse: "#1F2937", // tooltips, snackbars, anything popping against the theme
+  overlay: "rgba(17, 24, 39, 0.55)", // dimmed backdrop behind dialogs
   onSurfaceInverse: "#FFFFFF", // text and icons on the inverse surface
   muted: "#6B7280", // subdued text on surface: captions, timestamps, placeholders
 

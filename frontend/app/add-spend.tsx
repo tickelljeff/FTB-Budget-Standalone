@@ -1,18 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, api, fetchWeek, mondayOf, parseYmd, shortDate, ymd } from "@/src/api";
-import { useHousehold } from "@/src/household";
+import { addDays, mondayOf, parseYmd, shortDate, ymd } from "@/src/api";
+import { getWeek, saveSpend } from "@/src/data";
 import { makeStyles, useTheme } from "@/src/theme";
-import { storage } from "@/src/utils/storage";
-
-const NAME_KEY = "my_name";
-
-type EditParams = { id?: string; amount?: string; category_id?: string; note?: string; date?: string; by?: string };
+type EditParams = { id?: string; amount?: string; category_id?: string; note?: string; date?: string };
 
 export default function AddSpend() {
   const styles = useStyles();
@@ -20,11 +16,10 @@ export default function AddSpend() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const { code } = useHousehold();
   const thisWeek = ymd(mondayOf(new Date()));
   const { data } = useQuery({
-    queryKey: ["week", code, thisWeek],
-    queryFn: () => fetchWeek(code!, thisWeek),
+    queryKey: ["week", thisWeek],
+    queryFn: () => getWeek(thisWeek),
   });
 
   const p = useLocalSearchParams<EditParams>();
@@ -32,16 +27,10 @@ export default function AddSpend() {
   const today = ymd(new Date());
   const [amount, setAmount] = useState(p.amount ?? "");
   const [note, setNote] = useState(p.note ?? "");
-  const [by, setBy] = useState(p.by ?? "");
   const [catId, setCatId] = useState<string | null>(p.category_id ?? null);
   const [day, setDay] = useState(p.date ?? today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  // new spends default "Entered by" to the name last used on this phone
-  useEffect(() => {
-    if (!editing) storage.getItem(NAME_KEY, "").then((n) => setBy((prev) => prev || (n ?? "")));
-  }, [editing]);
 
   const value = parseFloat(amount.replace(",", "."));
   const valid = value > 0 && !!catId;
@@ -50,12 +39,9 @@ export default function AddSpend() {
     setBusy(true);
     setError("");
     try {
-      const body = { category_id: catId, amount: value, note, by, date: day };
-      if (editing) await api(`/households/${code}/spends/${p.id}`, "PUT", body);
-      else await api(`/households/${code}/spends`, "POST", body);
-      if (by.trim()) storage.setItem(NAME_KEY, by.trim());
-      qc.invalidateQueries({ queryKey: ["week", code] });
-      qc.invalidateQueries({ queryKey: ["history", code] });
+      await saveSpend({ id: p.id, category_id: catId!, amount: value, note, date: day });
+      qc.invalidateQueries({ queryKey: ["week"] });
+      qc.invalidateQueries({ queryKey: ["history"] });
       router.back();
     } catch (e: any) {
       setError(e.message);
@@ -135,17 +121,6 @@ export default function AddSpend() {
           placeholder="e.g. Woolworths"
           placeholderTextColor={colors.muted}
           maxLength={100}
-        />
-
-        <Text style={styles.label}>Entered by</Text>
-        <TextInput
-          testID="spend-by-input"
-          style={styles.input}
-          value={by}
-          onChangeText={setBy}
-          placeholder="Your name"
-          placeholderTextColor={colors.muted}
-          maxLength={20}
         />
 
         {!!error && <Text testID="spend-error" style={styles.error}>{error}</Text>}

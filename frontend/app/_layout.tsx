@@ -5,7 +5,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { ErrorBoundary } from "@/src/components/error-boundary";
-import { HouseholdProvider } from "@/src/household";
 import { queryClient } from "@/src/query-client";
 
 // Disable logbox errors etc so that users can see the app
@@ -20,11 +19,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <HouseholdProvider>
-            <KeyboardProvider>
-              <Stack screenOptions={{ headerShown: false }} />
-            </KeyboardProvider>
-          </HouseholdProvider>
+          <KeyboardProvider>
+            <Stack screenOptions={{ headerShown: false }} />
+          </KeyboardProvider>
         </QueryClientProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

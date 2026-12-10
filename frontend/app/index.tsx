@@ -1,30 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, api, fetchWeek, money, mondayOf, parseYmd, shortDate, statusOf, WeekData, ymd } from "@/src/api";
-import { useHousehold } from "@/src/household";
-import { JoinScreen } from "@/src/join-screen";
+import { addDays, money, mondayOf, parseYmd, shortDate, statusOf, WeekData, ymd } from "@/src/api";
+import { deleteSpend as removeSpend, getWeek } from "@/src/data";
 import { makeStyles, useTheme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 const BANNER_KEY = "monday_banner_dismissed";
 
-export default function Index() {
-  const { code, ready } = useHousehold();
-  const { colors } = useTheme();
-  if (!ready)
-    return (
-      <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.surface }}>
-        <ActivityIndicator color={colors.brandPrimary} />
-      </View>
-    );
-  return code ? <Dashboard code={code} /> : <JoinScreen />;
-}
-
-function Dashboard({ code }: { code: string }) {
+export default function Dashboard() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,10 +21,9 @@ function Dashboard({ code }: { code: string }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const isThisWeek = start === ymd(mondayOf(new Date()));
 
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery({
-    queryKey: ["week", code, start],
-    queryFn: () => fetchWeek(code, start),
-    refetchInterval: 15000,
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["week", start],
+    queryFn: () => getWeek(start),
   });
 
   // Monday banner: last week's leftover + amount to transfer, dismissible once per week
@@ -50,8 +36,8 @@ function Dashboard({ code }: { code: string }) {
   }, []);
   const showBanner = isMonday && isThisWeek && dismissed !== thisMonday;
   const { data: lastWeek } = useQuery({
-    queryKey: ["week", code, lastMonday],
-    queryFn: () => fetchWeek(code, lastMonday),
+    queryKey: ["week", lastMonday],
+    queryFn: () => getWeek(lastMonday),
     enabled: showBanner,
   });
   const dismissBanner = () => {
@@ -63,9 +49,10 @@ function Dashboard({ code }: { code: string }) {
   const catName = (id: string) => data?.categories.find((c) => c.id === id)?.name ?? "";
 
   const deleteSpend = async (id: string) => {
-    await api(`/households/${code}/spends/${id}`, "DELETE");
+    await removeSpend(id);
     setConfirmId(null);
-    qc.invalidateQueries({ queryKey: ["week", code] });
+    qc.invalidateQueries({ queryKey: ["week"] });
+    qc.invalidateQueries({ queryKey: ["history"] });
   };
 
   const shareSummary = async (d: WeekData) => {
@@ -134,7 +121,6 @@ function Dashboard({ code }: { code: string }) {
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 96 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
         >
           {showBanner && lastWeek && (
             <View testID="monday-banner" style={styles.banner}>
@@ -186,7 +172,7 @@ function Dashboard({ code }: { code: string }) {
                 onPress={() =>
                   router.push({
                     pathname: "/add-spend",
-                    params: { id: s.id, amount: String(s.amount), category_id: s.category_id, note: s.note, date: s.date, by: s.by },
+                    params: { id: s.id, amount: String(s.amount), category_id: s.category_id, note: s.note, date: s.date },
                   })
                 }
               >
@@ -196,7 +182,6 @@ function Dashboard({ code }: { code: string }) {
                     <Text style={styles.spendMeta}>
                       {shortDate(parseYmd(s.date))}{s.note ? ` · ${catName(s.category_id)}` : ""}
                     </Text>
-                    {!!s.by && <Text testID={`spend-by-${s.id}`} style={styles.byTag}>{s.by}</Text>}
                   </View>
                 </View>
                 <Text style={styles.spendAmt}>{money(s.amount)}</Text>
@@ -269,10 +254,6 @@ const useStyles = makeStyles((c) => ({
   spendTitle: { fontSize: 15, color: c.onSurface },
   spendMeta: { fontSize: 13, color: c.muted },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  byTag: {
-    fontSize: 11, color: c.onBrandTertiary, backgroundColor: c.brandTertiary,
-    paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden",
-  },
   actions: { flexDirection: "row", gap: 8, marginTop: 12 },
   action: {
     flex: 1, height: 44, borderRadius: 10, borderWidth: 1, borderColor: c.border,
